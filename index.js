@@ -67,9 +67,11 @@ async function startServer() {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('✅ MongoDB connected successfully');
     
-    // Import User model after connection
+    // Import models after connection
     const User = require('./models/User');
+    const Movie = require('./models/Movie');
     console.log('✅ User model loaded');
+    console.log('✅ Movie model loaded');
     
     // Wait a bit to ensure connection is stable
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -118,6 +120,102 @@ async function startServer() {
         res.json({ message: 'Login successful' });
       } catch (err) {
         console.error('❌ Login error:', err);
+        res.status(500).json({ error: err.message });
+      }
+    });
+
+    // ============================================================
+    // MOVIE ENDPOINTS
+    // ============================================================
+
+    // GET all movies
+    app.get('/movies', async (req, res) => {
+      try {
+        console.log('📽️  Fetching all movies...');
+        const movies = await Movie.find();
+        console.log(`✅ Found ${movies.length} movies`);
+        res.json(movies);
+      } catch (err) {
+        console.error('❌ Error fetching movies:', err);
+        res.status(500).json({ error: err.message });
+      }
+    });
+
+    // GET movie by ID
+    app.get('/movies/:id', async (req, res) => {
+      try {
+        console.log('📽️  Fetching movie with ID:', req.params.id);
+        const movie = await Movie.findById(req.params.id);
+        
+        if (!movie) {
+          console.log('❌ Movie not found');
+          return res.status(404).json({ error: 'Movie not found' });
+        }
+        
+        console.log('✅ Movie found:', movie.title);
+        res.json(movie);
+      } catch (err) {
+        console.error('❌ Error fetching movie:', err);
+        res.status(500).json({ error: err.message });
+      }
+    });
+
+    // POST create new movie
+    app.post('/movies', validateJsonContent, async (req, res) => {
+      try {
+        console.log('📝 Creating new movie:', req.body.title);
+        
+        const movie = new Movie(req.body);
+        await movie.save();
+        
+        console.log('✅ Movie created successfully:', movie.title);
+        res.status(201).json(movie);
+      } catch (err) {
+        console.error('❌ Error creating movie:', err);
+        res.status(400).json({ error: err.message });
+      }
+    });
+
+    // PUT update movie by ID
+    app.put('/movies/:id', validateJsonContent, async (req, res) => {
+      try {
+        console.log('📝 Updating movie with ID:', req.params.id);
+        
+        const movie = await Movie.findByIdAndUpdate(
+          req.params.id,
+          req.body,
+          { new: true, runValidators: true }
+        );
+        
+        if (!movie) {
+          console.log('❌ Movie not found');
+          return res.status(404).json({ error: 'Movie not found' });
+        }
+        
+        console.log('✅ Movie updated successfully:', movie.title);
+        res.json(movie);
+      } catch (err) {
+        console.error('❌ Error updating movie:', err);
+        res.status(400).json({ error: err.message });
+      }
+    });
+
+    // DELETE movie by ID
+    app.delete('/movies/:id', async (req, res) => {
+      try {
+        console.log('🗑️  Deleting movie with ID:', req.params.id);
+        
+        const movie = await Movie.findByIdAndDelete(req.params.id);
+        
+        if (!movie) {
+          console.log('❌ Movie not found');
+          return res.status(404).json({ error: 'Movie not found' });
+        }
+        
+        console.log('✅ Movie deleted successfully:', movie.title);
+        res.json({ message: 'Movie deleted successfully', movie });
+      } catch (err) {
+        console.error('❌ Error deleting movie:', err);
         res.status(500).json({ error: err.message });
       }
     });
